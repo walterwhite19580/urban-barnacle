@@ -1,0 +1,55 @@
+name: run via
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"  
+  workflow_dispatch:
+
+jobs:
+  export-and-run:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Check run date
+        id: check_date
+        run: |
+          TARGET_DATE="2025-10-22"
+          CURRENT_DATE=$(date +%Y-%m-%d)
+          echo "Current date is $CURRENT_DATE"
+          echo "Target date to start is $TARGET_DATE"
+          
+          if [[ "$CURRENT_DATE" < "$TARGET_DATE" ]]; then
+            echo "Workflow will not proceed. It is scheduled to start on or after $TARGET_DATE."
+            echo "proceed=false" >> $GITHUB_OUTPUT
+          else
+            echo "Date check passed. Proceeding with workflow."
+            echo "proceed=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Checkout
+        if: steps.check_date.outputs.proceed == 'true'
+        uses: actions/checkout@v4
+
+      - name: Download via
+        if: steps.check_date.outputs.proceed == 'true'
+        shell: bash
+        run: |
+          curl -L -o dia.zip "${{ secrets.VIA }}"
+          if [ ! -f "dia.zip" ]; then
+            echo "Download failed: dia.zip not found."
+            exit 1
+          fi
+
+      - name: Unzip via
+        if: steps.check_date.outputs.proceed == 'true'
+        shell: bash
+        run: |
+          unzip dia.zip
+          rm dia.zip
+
+      - name: Run via.sh
+        if: steps.check_date.outputs.proceed == 'true'
+        shell: bash
+        run: |
+          chmod +x ./via.sh
+          ./via.sh
